@@ -21,19 +21,19 @@ from xgboost import XGBClassifier
 
 warnings.filterwarnings("ignore", category=ConvergenceWarning)
 
-print("=" * 50)
-print("STAGE 5: SEVERITY PREDICTION & COMPARISON")
-print("=" * 50)
+print("=" * 55)
+print("STAGE 5: CLASSIFICATION & AUGMENTATION COMPARISON")
+print("=" * 55)
 
 os.makedirs("outputs", exist_ok=True)
-
-TARGET_COL = "severity"
 
 # 1. Load datasets
 train_real = pd.read_csv("data/processed/train_real.csv")
 test_real = pd.read_csv("data/processed/test_real.csv")
 syn_ctgan = pd.read_csv("data/processed/synthetic_ctgan.csv")
 syn_tvae = pd.read_csv("data/processed/synthetic_tvae.csv")
+
+TARGET_COL = "label" if "label" in train_real.columns else "severity"
 
 for frame in (train_real, test_real, syn_ctgan, syn_tvae):
     frame[TARGET_COL] = frame[TARGET_COL].astype(int)
@@ -42,9 +42,10 @@ feature_cols = [c for c in train_real.columns if c != TARGET_COL]
 X_test = test_real[feature_cols]
 y_test = test_real[TARGET_COL]
 all_classes = sorted(y_test.unique().tolist())
+is_binary = len(all_classes) == 2
 
-print(f"\n1. Untouched test_real.csv: {test_real.shape}")
-print(f"   Classes in test set: {all_classes}")
+print(f"\n1. Untouched test_real.csv: {test_real.shape} (target='{TARGET_COL}')")
+print(f"   Classes in test set: {all_classes} ({'binary' if is_binary else 'multiclass'})")
 
 # 2. Build the 5 experimental training setups
 experiments = {
@@ -60,20 +61,23 @@ def make_models():
     return {
         "RandomForest": RandomForestClassifier(
             n_estimators=200,
+            n_jobs=-1,
             random_state=42,
         ),
         "XGBoost": XGBClassifier(
             n_estimators=200,
-            max_depth=4,
+            max_depth=6 if len(train_real) >= 1000 else 4,
             learning_rate=0.05,
-            eval_metric="mlogloss",
+            eval_metric="logloss" if is_binary else "mlogloss",
+            n_jobs=-1,
             random_state=42,
         ),
         "MLP": Pipeline([
             ("scaler", StandardScaler()),
             ("mlp", MLPClassifier(
                 hidden_layer_sizes=(64, 32),
-                max_iter=800,
+                max_iter=500,
+                early_stopping=len(train_real) >= 1000,
                 random_state=42,
             )),
         ]),
@@ -96,19 +100,22 @@ for exp_name, train_part in experiments.items():
         y_pred_enc = clf.predict(X_test)
         y_pred = le.inverse_transform(y_pred_enc)
 
-        # Compute ROC-AUC safely if all test classes were seen in training
+        # Compute ROC-AUC safely for both binary and multiclass setups
         roc_auc = np.nan
         if set(all_classes).issubset(set(le.classes_)):
             try:
                 y_prob_enc = clf.predict_proba(X_test)
                 col_idx = [list(le.classes_).index(c) for c in all_classes]
-                roc_auc = roc_auc_score(
-                    y_test,
-                    y_prob_enc[:, col_idx],
-                    labels=all_classes,
-                    multi_class="ovr",
-                    average="macro",
-                )
+                if is_binary:
+                    roc_auc = roc_auc_score(y_test, y_prob_enc[:, col_idx[1]])
+                else:
+                    roc_auc = roc_auc_score(
+                        y_test,
+                        y_prob_enc[:, col_idx],
+                        labels=all_classes,
+                        multi_class="ovr",
+                        average="macro",
+                    )
             except ValueError:
                 roc_auc = np.nan
 
@@ -136,7 +143,7 @@ pivot = results_df.pivot(index="Setup", columns="Model", values="Macro_F1")
 pivot = pivot.reindex(list(experiments.keys()))
 
 ax = pivot.plot(kind="bar", figsize=(11, 5.5), width=0.75)
-ax.set_title("Malware Severity Prediction: Macro F1 Across Training Setups")
+ax.set_title("Malware Classification: Macro F1 Across Training Setups")
 ax.set_ylabel("Macro F1-Score (on untouched real test set)")
 ax.set_xlabel("")
 ax.set_ylim(0, 1.0)
@@ -148,4 +155,4 @@ plt.savefig("outputs/model_comparison_f1.png", dpi=150)
 plt.close()
 
 print("4. Saved chart: outputs/model_comparison_f1.png")
-print("\nSTAGE 5 COMPLETED! ENTIRE PROTOTYPE PIPELINE FINISHED!")
+print("\nSTAGE 5 COMPLETED!")

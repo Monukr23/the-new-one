@@ -11,17 +11,17 @@ from sklearn.neighbors import NearestNeighbors
 from sdv.metadata import Metadata
 from sdv.evaluation import evaluate_quality
 
-print("=" * 50)
+print("=" * 55)
 print("STAGE 4: SYNTHETIC DATA QUALITY EVALUATION")
-print("=" * 50)
+print("=" * 55)
 
 os.makedirs("outputs", exist_ok=True)
 
 TABLE_NAME = "malware"
-TARGET_COL = "severity"
 
 # 1. Load real training data, synthetic datasets, and metadata
 real_df = pd.read_csv("data/processed/train_real.csv")
+TARGET_COL = "label" if "label" in real_df.columns else "severity"
 real_df[TARGET_COL] = real_df[TARGET_COL].astype(str)
 
 ctgan_df = pd.read_csv("data/processed/synthetic_ctgan.csv")
@@ -33,7 +33,7 @@ tvae_df[TARGET_COL] = tvae_df[TARGET_COL].astype(str)
 metadata = Metadata.load_from_json("models/metadata.json")
 num_cols = [c for c in real_df.columns if c != TARGET_COL]
 
-print(f"\n1. Real train shape: {real_df.shape}")
+print(f"\n1. Real train shape: {real_df.shape} (target='{TARGET_COL}')")
 print(f"   CTGAN shape:      {ctgan_df.shape}")
 print(f"   TVAE shape:       {tvae_df.shape}")
 
@@ -56,8 +56,11 @@ def evaluate_generator(name: str, syn_df: pd.DataFrame) -> dict:
     #    scipy's jensenshannon() returns sqrt(divergence), so we square it.
     js_divs = []
     for c in num_cols:
-        lo = min(real_df[c].min(), syn_df[c].min())
-        hi = max(real_df[c].max(), syn_df[c].max())
+        lo = float(min(real_df[c].min(), syn_df[c].min()))
+        hi = float(max(real_df[c].max(), syn_df[c].max()))
+        if hi <= lo:
+            js_divs.append(0.0)
+            continue
         bins = np.linspace(lo, hi, 21)
         p, _ = np.histogram(real_df[c], bins=bins)
         q, _ = np.histogram(syn_df[c], bins=bins)
@@ -122,22 +125,23 @@ fig.tight_layout()
 fig.savefig("outputs/feature_distributions.png", dpi=150)
 plt.close(fig)
 
-# 4. Plot correlation heatmaps
+# 4. Plot correlation heatmaps (cap at first 20 features for readability)
+hm_cols = num_cols[:20]
 fig, axes = plt.subplots(1, 3, figsize=(15, 4.5))
 im = None
 for ax, (title, frame) in zip(
     axes,
     [("Real Train", real_df), ("CTGAN", ctgan_df), ("TVAE", tvae_df)],
 ):
-    im = ax.imshow(frame[num_cols].corr().fillna(0), vmin=-1, vmax=1, cmap="coolwarm")
+    im = ax.imshow(frame[hm_cols].corr().fillna(0), vmin=-1, vmax=1, cmap="coolwarm")
     ax.set_title(title)
-    ax.set_xticks(range(len(num_cols)))
-    ax.set_yticks(range(len(num_cols)))
-    ax.set_xticklabels(num_cols, rotation=90, fontsize=7)
-    ax.set_yticklabels(num_cols, fontsize=7)
+    ax.set_xticks(range(len(hm_cols)))
+    ax.set_yticks(range(len(hm_cols)))
+    ax.set_xticklabels(hm_cols, rotation=90, fontsize=6)
+    ax.set_yticklabels(hm_cols, fontsize=6)
 if im is not None:
     fig.colorbar(im, ax=axes.ravel().tolist(), shrink=0.8)
-fig.suptitle("Feature Correlation Matrices", fontsize=13)
+fig.suptitle(f"Feature Correlation Matrices (First {len(hm_cols)} Features)", fontsize=13)
 fig.tight_layout()
 fig.savefig("outputs/correlation_heatmaps.png", dpi=150)
 plt.close(fig)
@@ -146,3 +150,4 @@ print("4. Saved plots:")
 print("   - outputs/feature_distributions.png")
 print("   - outputs/correlation_heatmaps.png")
 print("\nSTAGE 4 COMPLETED!")
+print("Next: python src/05_train_models.py")

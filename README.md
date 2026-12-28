@@ -1,6 +1,6 @@
 # Synthetic Malware Data Generation Using CTGAN
 
-A tabular Generative AI prototype pipeline for **synthetic data generation (CTGAN & TVAE)**, **quality/privacy evaluation**, and **downstream severity classification** (`RandomForest`, `XGBoost`, `MLP`).
+A tabular Generative AI pipeline for **synthetic malware feature generation (CTGAN & TVAE)**, **quality/privacy evaluation**, and **downstream classification** (`RandomForest`, `XGBoost`, `MLP`).
 
 > Author: **Monu Kumar**
 
@@ -10,18 +10,20 @@ A tabular Generative AI prototype pipeline for **synthetic data generation (CTGA
 
 ```text
 .
-├── .vscode/                  # Recommended extensions, settings, debug config
+├── .vscode/                    # Recommended extensions, settings, debug config
 ├── src/
-│   ├── 01_load_data.py       # Stage 1: Load dataset (currently demo load_diabetes)
-│   ├── 02_preprocess.py      # Stage 2: Clean, leak-free train/val/test split & severity binning
-│   ├── 03_train_ctgan.py     # Stage 3: Train CTGAN & TVAE (SDV 2.x), generate synthetic CSVs
-│   ├── 04_eval_quality.py    # Stage 4: SDV quality, KS test, JS div, correlations, NN privacy check
-│   └── 05_train_models.py    # Stage 5: Compare RF, XGBoost & MLP across 5 setups incl. TSTR
+│   ├── 01_load_data.py         # Demo Stage 1: load_diabetes dataset
+│   ├── 02_preprocess.py        # Demo Stage 2: leak-free split & severity binning
+│   ├── 01_load_bodmas.py       # BODMAS Stage 1: load & inspect bodmas.npz + metadata
+│   ├── 02_preprocess_bodmas.py # BODMAS Stage 2: split, impute, drop constants & top-K features
+│   ├── 03_train_ctgan.py       # Stage 3: Train CTGAN & TVAE (SDV 2.x), generate synthetic CSVs
+│   ├── 04_eval_quality.py      # Stage 4: SDV quality, KS test, JS div, correlations, NN privacy check
+│   └── 05_train_models.py      # Stage 5: Compare RF, XGBoost & MLP across 5 setups incl. TSTR
 ├── .gitignore
 └── requirements.txt
 ```
 
-`data/`, `models/`, and `outputs/` are created automatically when you run the scripts and are excluded from git.
+`data/`, `models/`, and `outputs/` are created automatically and excluded from git.
 
 ---
 
@@ -43,7 +45,31 @@ pip install -r requirements.txt
 
 ---
 
-## Run the Pipeline
+## Option 1: Run on Real BODMAS Dataset (Recommended)
+
+1. Download **`bodmas.npz`** (~250 MB) and **`bodmas_metadata.csv`** (~12 MB) from the official BODMAS page:
+   - https://whyisyoung.github.io/BODMAS/
+2. Place both files inside `data/raw/`.
+3. Run:
+
+```bash
+python src/01_load_bodmas.py
+python src/02_preprocess_bodmas.py
+python src/03_train_ctgan.py
+python src/04_eval_quality.py
+python src/05_train_models.py
+```
+
+### Configurable Modes in `src/02_preprocess_bodmas.py`
+- `TASK = "binary"` *(default)* — ground-truth `0=Benign`, `1=Malware`
+- `TASK = "family"` — top-N malware families from `bodmas_metadata.csv`
+- `TASK = "severity"` — requires a documented `data/raw/severity_mapping.csv` with columns `family,severity,justification` (`0=Low`, `1=Medium`, `2=High`, `3=Critical`), since BODMAS does not ship validated severity labels natively
+- `SPLIT_MODE = "stratified"` *(default)* or `"temporal"` (chronological split for concept drift analysis)
+- `TOP_K_FEATURES = 30`, `MAX_TRAIN_ROWS = 10000`, `MAX_TEST_ROWS = 5000` (keeps CTGAN practical on CPU; increase with a GPU)
+
+---
+
+## Option 2: Run the Quick Demo Prototype (`load_diabetes`)
 
 ```bash
 python src/01_load_data.py
@@ -53,25 +79,12 @@ python src/04_eval_quality.py
 python src/05_train_models.py
 ```
 
-Outputs generated in `outputs/`:
-- `quality_summary.csv`
-- `feature_distributions.png`
-- `correlation_heatmaps.png`
-- `model_comparison.csv`
-- `model_comparison_f1.png`
-
----
-
-## Prototype Benchmark Results (`load_diabetes` demo dataset)
-
-### Synthetic Data Quality
+### Demo Prototype Benchmark Results (`load_diabetes`)
 
 | Generator | SDV Quality (↑) | Mean KS (↓) | Mean JS Div (↓) | Corr Similarity (↑) | Exact Duplicates (↓) | Min NN Dist (↑) | Mean NN Dist |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | CTGAN | 0.7230 | 0.2606 | 0.0905 | 0.8641 | 0 | **0.9702** | 2.7752 |
 | TVAE | **0.8253** | **0.2020** | **0.0320** | **0.9565** | 0 | 0.3483 | 1.5815 |
-
-### Downstream 4-Class Classification (Untouched Real Test Set: 67 rows)
 
 | Setup | Train Rows | RandomForest Macro F1 | XGBoost Macro F1 | MLP Macro F1 |
 | --- | :---: | :---: | :---: | :---: |
@@ -83,8 +96,11 @@ Outputs generated in `outputs/`:
 
 ---
 
-## Next Steps
+## Outputs Generated
 
-1. Replace the `load_diabetes` demo loader in `src/01_load_data.py` with **BODMAS** (`bodmas.npz` + `bodmas_metadata.csv`).
-2. Add feature selection (reducing 2,381 features to a CTGAN-friendly subset) and a documented severity annotation methodology (`0=Low`, `1=Medium`, `2=High`, `3=Critical`).
-3. Scale up training rows and tune synthetic-to-real augmentation ratios (`0.5x`, `1x`, `2x`).
+In `outputs/`:
+- `quality_summary.csv`
+- `feature_distributions.png`
+- `correlation_heatmaps.png`
+- `model_comparison.csv`
+- `model_comparison_f1.png`
