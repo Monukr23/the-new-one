@@ -65,7 +65,7 @@ python src/05_train_models.py
 - `TASK = "family"` — top-N malware families from `bodmas_metadata.csv`
 - `TASK = "severity"` — requires a documented `data/raw/severity_mapping.csv` with columns `family,severity,justification` (`0=Low`, `1=Medium`, `2=High`, `3=Critical`), since BODMAS does not ship validated severity labels natively
 - `SPLIT_MODE = "stratified"` *(default)* or `"temporal"` (chronological split for concept drift analysis)
-- `TOP_K_FEATURES = 30`, `MAX_TRAIN_ROWS = 10000`, `MAX_TEST_ROWS = 5000` (keeps CTGAN practical on CPU; increase with a GPU)
+- `TOP_K_FEATURES = 30`, `MAX_TRAIN_ROWS = 1750`, `MAX_VAL_ROWS = 375`, `MAX_TEST_ROWS = 375` (2,500 total real samples, stratified 70/15/15; increase for larger experiments)
 
 ---
 

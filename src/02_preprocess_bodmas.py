@@ -29,11 +29,11 @@ TOP_N_FAMILIES = 5          # Used only when TASK == "family"
 #   "temporal"   -> chronological 70/15/15 split (studies concept drift)
 SPLIT_MODE = "stratified"
 
-# Manageable sizes for CTGAN on a typical laptop / Colab
+# 2,500 total real samples (70% train / 15% val / 15% test)
 TOP_K_FEATURES = 30         # Select top 30 of 2,381 features (train split only!)
-MAX_TRAIN_ROWS = 10000      # Cap training rows fed to CTGAN/TVAE & classifiers
-MAX_VAL_ROWS = 2500         # Cap validation rows
-MAX_TEST_ROWS = 5000        # Cap untouched test rows
+MAX_TRAIN_ROWS = 1750       # 70% training rows (fed to CTGAN/TVAE & classifiers)
+MAX_VAL_ROWS = 375          # 15% validation rows
+MAX_TEST_ROWS = 375         # 15% untouched test rows
 RANDOM_STATE = 42
 # =========================================================
 
