@@ -1,0 +1,17 @@
+# Core data & ML
+numpy>=1.26
+pandas>=2.1
+scipy>=1.11
+scikit-learn>=1.4
+xgboost>=2.0
+
+# Synthetic tabular data generation & evaluation (CTGAN / TVAE)
+sdv>=1.17
+sdmetrics>=0.16
+
+# Visualization
+matplotlib>=3.8
+
+# Interactive notebooks inside VS Code
+ipykernel>=6.29
+jupyter>=1.0
