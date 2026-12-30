@@ -1,6 +1,6 @@
-# Synthetic Malware Data Generation Using CTGAN
+# Synthetic Malware Data Generation Using CTGAN & TVAE
 
-A tabular Generative AI pipeline for **synthetic malware feature generation (CTGAN & TVAE)**, **quality/privacy evaluation**, and **downstream classification** (`RandomForest`, `XGBoost`, `MLP`).
+A tabular Generative AI pipeline for **synthetic malware feature generation (`CTGAN` & `TVAE`)**, **statistical quality & privacy evaluation**, and **downstream malware detection** (`RandomForest`, `XGBoost`, `MLP`) using the real **BODMAS** dataset.
 
 > Author: **Monu Kumar**
 
@@ -15,7 +15,7 @@ A tabular Generative AI pipeline for **synthetic malware feature generation (CTG
 │   ├── 01_load_data.py         # Demo Stage 1: load_diabetes dataset
 │   ├── 02_preprocess.py        # Demo Stage 2: leak-free split & severity binning
 │   ├── 01_load_bodmas.py       # BODMAS Stage 1: load & inspect bodmas.npz + metadata
-│   ├── 02_preprocess_bodmas.py # BODMAS Stage 2: split, impute, drop constants & top-K features
+│   ├── 02_preprocess_bodmas.py # BODMAS Stage 2: sample 2,500 rows, split 70/15/15 & top-30 features
 │   ├── 03_train_ctgan.py       # Stage 3: Train CTGAN & TVAE (SDV 2.x), generate synthetic CSVs
 │   ├── 04_eval_quality.py      # Stage 4: SDV quality, KS test, JS div, correlations, NN privacy check
 │   └── 05_train_models.py      # Stage 5: Compare RF, XGBoost & MLP across 5 setups incl. TSTR
@@ -45,10 +45,9 @@ pip install -r requirements.txt
 
 ---
 
-## Option 1: Run on Real BODMAS Dataset (Recommended)
+## Run on Real BODMAS Dataset
 
-1. Download **`bodmas.npz`** (~250 MB) and **`bodmas_metadata.csv`** (~12 MB) from the official BODMAS page:
-   - https://whyisyoung.github.io/BODMAS/
+1. Download **`bodmas.npz`** (~250 MB) and **`bodmas_metadata.csv`** (~12 MB) from https://whyisyoung.github.io/BODMAS/
 2. Place both files inside `data/raw/`.
 3. Run:
 
@@ -69,17 +68,34 @@ python src/05_train_models.py
 
 ---
 
-## Option 2: Run the Quick Demo Prototype (`load_diabetes`)
+## Real BODMAS Results (2,500 Stratified Samples, Top 30 Features)
 
-```bash
-python src/01_load_data.py
-python src/02_preprocess.py
-python src/03_train_ctgan.py
-python src/04_eval_quality.py
-python src/05_train_models.py
-```
+### Synthetic Data Quality & Privacy (`outputs/quality_summary.csv`)
 
-### Demo Prototype Benchmark Results (`load_diabetes`)
+| Generator | SDV Quality (↑) | Mean KS (↓) | Mean JS Div (↓) | Corr Similarity (↑) | Exact Duplicates (↓) | Min NN Dist (↑) | Mean NN Dist |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| CTGAN | 0.7392 | 0.2757 | 0.0164 | 0.9374 | **0** | **0.8923** | **3.2857** |
+| TVAE | **0.8252** | **0.1563** | **0.0100** | **0.9558** | **0** | 0.2089 | 1.3288 |
+
+### Binary Malware Detection on Untouched Real Test Set (375 rows)
+
+| Setup | Train Rows | RandomForest Acc / F1 / AUC | XGBoost Acc / F1 / AUC | MLP Acc / F1 / AUC |
+| --- | :---: | :---: | :---: | :---: |
+| **Real only** | 1,750 | **0.9787** / **0.9782** / 0.9964 | **0.9733** / **0.9728** / 0.9947 | 0.9547 / 0.9538 / 0.9867 |
+| **Real + CTGAN** | 3,500 | 0.9733 / 0.9727 / 0.9954 | 0.9627 / 0.9619 / 0.9937 | 0.9413 / 0.9406 / 0.9898 |
+| **Real + TVAE** | 3,500 | 0.9733 / 0.9727 / **0.9972** | 0.9680 / 0.9673 / **0.9962** | **0.9600** / **0.9591** / **0.9942** |
+| **CTGAN only (TSTR)** | 1,750 | 0.6613 / 0.5812 / 0.7594 | 0.6187 / 0.5109 / 0.6847 | 0.7547 / 0.7407 / 0.8363 |
+| **TVAE only (TSTR)** | 1,750 | **0.9280** / **0.9256** / 0.9793 | **0.9253** / **0.9229** / **0.9837** | **0.9067** / **0.9029** / 0.9445 |
+
+### Key Findings
+- **Top 30 BODMAS features preserve strong signal:** Random Forest reached **97.87% accuracy / 0.9782 Macro F1 / 0.9964 ROC-AUC** on just 1,750 real training samples.
+- **TVAE excels at fidelity & ML utility (TSTR):** Beat CTGAN across all statistical fidelity metrics (`SDV 0.8252`, `KS 0.1563`, `JS 0.0100`, `Corr 0.9558`) and reached **92.80% accuracy / 0.9256 Macro F1** training *only* on synthetic data (`TSTR`).
+- **Clear fidelity vs. privacy trade-off:** Neither model memorized exact rows (`0` duplicates), while **CTGAN** generated significantly farther/more diverse samples (`Min NN Dist = 0.8923` vs `0.2089` — **4.3× farther** from the closest real sample).
+- **`Real + TVAE` improved ROC-AUC on all 3 classifiers** (RF `0.9964 → 0.9972`, XGBoost `0.9947 → 0.9962`, MLP `0.9867 → 0.9942`) and boosted MLP Macro F1 (`0.9538 → 0.9591`).
+
+---
+
+## Prior Demo Prototype (`load_diabetes`, 442 rows)
 
 | Generator | SDV Quality (↑) | Mean KS (↓) | Mean JS Div (↓) | Corr Similarity (↑) | Exact Duplicates (↓) | Min NN Dist (↑) | Mean NN Dist |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -89,10 +105,10 @@ python src/05_train_models.py
 | Setup | Train Rows | RandomForest Macro F1 | XGBoost Macro F1 | MLP Macro F1 |
 | --- | :---: | :---: | :---: | :---: |
 | Real only | 309 | 0.4290 | **0.4739** | 0.4292 |
-| Real + CTGAN | 1309 | 0.4063 | 0.3904 | 0.3787 |
-| Real + TVAE | 1309 | **0.4994** | 0.4515 | **0.4667** |
-| CTGAN only (TSTR) | 1000 | 0.3584 | 0.4494 | 0.2421 |
-| TVAE only (TSTR) | 1000 | 0.3849 | 0.3621 | 0.3243 |
+| Real + CTGAN | 1,309 | 0.4063 | 0.3904 | 0.3787 |
+| Real + TVAE | 1,309 | **0.4994** | 0.4515 | **0.4667** |
+| CTGAN only (TSTR) | 1,000 | 0.3584 | 0.4494 | 0.2421 |
+| TVAE only (TSTR) | 1,000 | 0.3849 | 0.3621 | 0.3243 |
 
 ---
 
