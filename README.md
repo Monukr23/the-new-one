@@ -11,6 +11,10 @@ A tabular Generative AI pipeline for **synthetic malware feature generation (`CT
 ```text
 .
 ├── .vscode/                    # Recommended extensions, settings, debug config
+├── frontend/                   # Interactive SynthMal web UI (HTML/CSS/JS, offline SVG charts)
+│   ├── index.html
+│   ├── styles.css
+│   └── app.js
 ├── src/
 │   ├── 01_load_data.py         # Demo Stage 1: load_diabetes dataset
 │   ├── 02_preprocess.py        # Demo Stage 2: leak-free split & severity binning
@@ -120,3 +124,16 @@ In `outputs/`:
 - `correlation_heatmaps.png`
 - `model_comparison.csv`
 - `model_comparison_f1.png`
+
+---
+
+## Interactive Frontend (SynthMal)
+
+Open `frontend/index.html` directly in your browser (or use the VS Code **Live Server** extension) — no `npm install` or external charting CDN required.
+
+- Toggle between **BODMAS (2,500)** and **Demo (`load_diabetes`, 442)** results
+- Explore the 6-step pipeline architecture with data-flow metadata
+- Switch classifier chart metrics (`Macro F1`, `Accuracy`, `ROC-AUC`, `Precision`, `Recall`) and filter by model
+- Inspect the **Fidelity vs. Privacy** trade-off scatter plot and statistical comparison bars
+- Sort the results table, export CSV, copy a viva summary, print a clean report, or load your own local `outputs/*.csv` files
+
